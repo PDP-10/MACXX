@@ -1,0 +1,715 @@
+ 
+ 
+                                 BSUBS
+                   MACRO CALLABLE SUBROUTINE PACKAGE
+                        LAST MODIFIED: 3-Oct-79
+ 
+ 
+ 
+(C) Copyright 1978 Bryan J.  Jensen
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+     MOST OF THE I/O SUBROUTINES IN THIS PACKAGE USE GT$CHR AND PT$CHR
+TO  INPUT  AND OUTPUT CHARACTERS.  THEREFORE, T4 MUST BE SET UP WITH A
+POINTER  TO  THE  ACTUAL  INPUT/OUTPUT  ROUTINE  BEFORE  CALLING   THE
+SUBROUTINE.  SEE GT$CHR OR PT$CHR FOR DESCRIPTION OF THIS POINTER.
+ 
+ 
+        ASSEMBLY PARAMETERS
+FTHISEG DEFINED -1 FOR 2 SEG PROGRAM
+FTSFD 0 TO NOT ALLOW FOR SFD'S
+ 
+ 
+I$TTYN - READ A TTY NAME
+        T1 CONTAINS LINE NUMBER ON RETURN.
+        VALID NAMES: TTYN,TTY,N,CTY,OPR
+                WHERE N IS TTY#. TTY IS MY TTY.
+                RETURN -1 IF BAD NAME
+ 
+ 
+O$TTYN - OUTPUT A TTY NAME
+        T1 IS CALLED WITH THE LINE NUMBER
+        NAME TYPED AS TTYN OR CTY
+ 
+ 
+$ETTTY - SET TERMINAL CHARACTERISTICS USING TRMOP.S
+ 
+        PUSHJ   P,$ETTTY
+        XWD NSETS,,SAVBLK
+        XWD 0,[UNIVERSAL I/O INDEX]             ;MAY BE REPEATED
+        XWD .TO???,,VALUE                       ;MAY BE REPEATED FOR EACH TTY
+ 
+        SAVBLK IS ADDRESS OF BLOCK IN LOWSEGMENT CONTAINING NSETS HALF WORDS
+        THERE ARE NSETS ENTRIES IN TABLE FOLLOWING XWD NSETS,,SAVBLK
+ 
+$ETTTR - RESTORE TERMINAL CHARACTERISTICS SAVED BY $ETTTY
+ 
+        PUSHJ   P,$ETTTR
+ 
+ 
+
+                                                                Page 2
+ 
+ 
+I$DATE - INPUT A DATE
+        DATE MAY BE OF THE FORM: DD-MON-YY OR MM-DD-YY OR MON DD,YY
+        A DASH, SLASH, COMMA, SPACE, OR TAB MAY BE USED AS SEPARATORS
+        YEARS MAY BE OMMITTED, THE CURRENT YEAR WILL BE ASSUMED.
+        YEARS MAY BE EITHER 2 OR 4 DIGITS
+        THIS WON'T WORK IN YEAR 2000 OR LATER OR BEFORE 1964
+        T1 RETURNED WITH DATE IN SYSTEM FORMAT (DATE UUO FORMAT)
+           RETURNED 0 IF ERROR, MESSAGE WAS PRINTED
+             or if nothing typed (like just a <cr>) in which case no message
+             is printed.
+ 
+ 
+O$DATE - PRINT A DATE AS DD-MON-YY
+        T1 CONTAINS DATE IN SYSTEM FORMAT (DATE UUO FORMAT)
+ 
+ 
+I$TIME - INPUTS TIME OF THE FORM HH:MM:SS
+        T1 RETURNED WITH TIME IN MINUTES SINCE MIDNIGHT (SECONDS IGNORED)
+           RETURNED 0 IF ERROR. MESSAGE WAS PRINTED.
+ 
+ 
+O$TIME - OUTPUTS TIME IN T1 (IN MINUTES SINCE MIDNIGHT)
+ 
+ 
+.CNTDT - SUBROUTINE TO CONVERT FROM INTERNAL DATE/TIME FORMAT
+        T1      CALLED WITH DATE/TIME IN UNIVERSAL DATE/TIME FORMAT
+                RETURN WITH T1=TIME IN MS.,
+        T2      RETURN DATE IN SYSTEM FORMAT (.LT. 0 IF ARG .LT. 0)
+ 
+ 
+.GTNOW - COMPUTE CURRENT TIME IN SPECIAL FORMAT
+        T1      RETURNED WITH CURRENT UNIVERSAL DATE/TIME IN T1
+ 
+ 
+.CNVDT - CONVERT ARBITRARY DATE TO SPECIAL FORMAT
+        T1      CALLED WITH TIME IN MILLISECONS
+                RETURNED WITH DATE/TIME IN UNIVERSAL DATE/TIME FORMAT.
+                        (.GT.0; OR -1 IF BEYOND SEPT. 27,2217)
+        T2      CALLED WITH DATE IN SYSTEM FORMAT
+                        (Y*12+M)*31+DAY  SINCE 1/1/64
+        NOTE THAT IN UNIVERSAL FORMAT, THE LEFT HALF DIVIDED
+          BY 7 GIVES THE DAY OF THE WEEK (0=WED.)
+ 
+ 
+I$REAL - READ A FLOATING POINT DECIMAL NUMBER
+        T1 CONTAINS REAL NUMBER ON RETURN.
+        T2 CONTAINS RADIX OF NUMBER TO BE INPUT
+ 
+ 
+
+                                                                Page 3
+ 
+ 
+O$REAL - OUTPUT A FLOATING POINT NUMBER
+        T1 CONTAINS REAL NUMBER WHEN O$REAL CALLED
+        T2 CONTAINS ADDRESS OF ARGUMENT BLOCK
+ 
+                        ARGUMENT BLOCK
+        BLOCK+0         RADIX FOR OUTPUT (INTEGER)
+        BLOCK+1         IF GREATER THAN 0,
+                                IS NUMBER OF SIGNIFICANT DIGITS DESIRED
+                        IF LESS THAN OR EQUAL TO 0,
+                                FIXED POINT OUTPUT, IS # DIGITS AFTER POINT
+        BLOCK+2         MINIMUM MAGNITUDE OF NUMBER BEFORE EXPONENT IS USED
+        BLOCK+3         MAXIMUM MAGNITUDE OF NUMBER BEFORE EXPONENT IS USED
+                                (EXPONENT IF .GE. MAXIMUM)
+                                DO NOT USE MAXIMUM BIGGER THAN 10^8
+        BLOCK+4         MINIMUM MAGNITUDE OF MANTISSA AFTER DECISION TO USE
+                                EXPONENT.
+        BLOCK+5         MAXIMUM MAGNITUDE OF MANTISSA AFTER DECISION TO USE
+                                EXPONENT.
+                                NUMBER WILL BE BROUGHT INTO THIS RANGE.
+        BLOCK+6         EXPONENT INCREMENT. EXPONENT WILL ALWAYS BE A
+                                MULTIPLE OF THIS NUMBER.
+ 
+ 
+SV$PTH - SAVE A PATH SPEC BLOCK
+ 
+        T1      CALLED WITH XWD PTHLOC,SPCBLK
+                THIS IS A NOOP ROUTINE IF FTSFD IS OFF
+ 
+        SPCBLK  BLOCK OF FILE SPECS AS RETURNED BY I$PEC
+        PTHLOC  ^D10 WORD BLOCK TO RECEIVE PATH STUFF (LIKE PATH. UUO)
+                IF SPCBLK+.SPPPN IS XWD 0,ADR, THEN COPY 10 WORDS FROM ADR
+                TO PTHLOC.
+                THE WHOLE IDEA IS TO SAVE THE SFD'S IN A SAFE PLACE.
+ 
+ 
+ 
+
+                                                                Page 4
+ 
+ 
+I$PEC - READ A FILE SPECIFICATION
+ 
+        LOCATION OKWLD IS -1 TO ALLOW WILD CHARS, 0 TO NOT ALLOW THEM.
+ 
+                        ACCUMULATOR USAGE
+        T1      LH: ADDRESS OF 1 WORD ARGUMENT BLOCK:
+                        XWD SWITCH PROCESSOR, SWITCH TABLE
+                                [WORD IS 0 IF NO SWITCHES]
+                RH: ADDRESS OF BLOCK TO RECEIVE FILE SPECIFICATION
+        T2-T3   DESTROYED
+        T4      POINTER TO INPUT ROUTINE
+ 
+                        FILE SPECIFICATION BLOCK
+        BLOCK+0 DEVICE
+        BLOCK+1 FILE NAME
+        BLOCK+2 FILE NAME MASK (IF WILD BITS ARE 0)
+        BLOCK+3 LH      EXTENSION
+        BLOCK+3 RH      MASK FOR EXTENSION
+        BLOCK+4 PROJ,,PROG
+                OR XWD 0,ADR
+                WHERE ADR IS ADDRESS OF ARGUMENT BLOCK DESCRIBING PATH.
+                THIS WILL BE USED IF SFD'S ARE PRESENT.
+                ADR POINTS TO A BLOCK INTERNAL TO I$PEC SO ITS CONTENTS
+                SHOULD BE EITHER SAVED ELSEWHERE OR USED BEFORE CALLING
+                I$PEC AGAIN.  IF FTSFD IS OFF, SFD'S WILL NOT BE ALLOWED.
+ 
+        NOTE:   LOCATION FOR ANYTHING NOT TYPED IS 0.
+        WILD CHARACTERS ARE LEFT IN FILE NAME OR EXTENSION
+ 
+                        SWITCH TABLE
+        TABLE CONSISTS OF A LIST OF SIXBIT SWITCH NAMES ENDED WITH A 0.
+ 
+        PROCESSOR CALLED WITH THE FOLLOWING ACCUMULATORS SET UP:
+                T1      SWITCH OFFSET FROM BEGINNING OF THE TABLE
+                T2      ADDRESS OF NULL AT END OF TABLE
+                P1      CONTENTS OF T1 WHEN I$PEC CALLED
+ 
+ 
+O$PEC - OUTPUT A FILE SPEC AS "DEV:FILE.EXT[PROJ,PROG]"
+ 
+        T1      POINTER TO SPEC BLOCK.
+ 
+ 
+O$PPN - OUTPUT A PPN AS "[PROJ,PROG]"
+ 
+        T1      PPN
+                OR XWD 0,ADR
+                WHERE ADR IS ADDRESS OF PATH BLOCK THEN OUTPUT ANY SFD'S TOO.
+                THIS DEPENDS ON FTSFD SWITCH BEING ON
+ 
+ 
+
+                                                                Page 5
+ 
+ 
+ERRPR$ - TYPE AN ERROR MESSAGE
+ 
+        PUSHJ   P,ERRPR$
+        JUMP    LEVEL,[ SIXBIT 'CODE'
+                        ASCIZ   /MESSAGE/]
+ 
+        LEVEL IS CODE FOR SEVERITY OF ERROR.
+                0 IS JUST A WARNING, CONTROL IS RETURNED TO CALLER
+                1 IS FATAL. RETURN TO MONITOR.
+                2 IS JUST A MESSAGE ENCLOSED IN []
+ 
+ 
+$LUPER/$ENRER - TYPE ERROR MESSAGE FOR LOOKUP/ENTER
+ 
+        RETURN IS TO LOCATION FOLLOWING CALL
+        LOOKUP/ENTER BLOCK BEGINS IN AC T1
+ 
+ 
+TB$FND - SEARCH A TABLE FOR A POSSIBLY ABREVIATED ENTRY
+ 
+                        ACCUMULATOR USAGE:
+        T1      CONTAINS SIXBIT NAME TO SEARCH FOR
+                RETURNED WITH OFFSET OF ENTRY IN TABLE
+                -1 IF ERROR
+        T2      CONTAINS ADDRESS OF BEGINNING OF TABLE
+                RETURNED WITH ADDRESS OF NULL AT END OF TABLE
+        T2 AND T3 DESTROYED
+ 
+        TABLE IS ENDED WITH A NULL
+ 
+ 
+NEXT$ - LOCATE NEXT FIELD IN INPUT STREAM
+        T1 CONTAINS ADDRESS OF ASCIZ PROMPT TO USE IF REQUIRED
+ 
+        Common delimiter characters are skipped, such as SPACE, COMMA,
+        TAB, and more as someone adds them.
+        If a carriage return is found, the prompt is typed.
+ 
+ 
+I$EOL INPUTS UNTIL END OF LINE ENCOUNTERED. STARTS WITH CURRENT CHARACTER
+ 
+ 
+O$EOL OUTPUTS A <CRLF>
+ 
+ 
+O$SPC OUTPUTS SPECIFIED NUMBER OF SPACES (T1 CONTAINS #)
+ 
+ 
+I$NBL INPUTS UNTIL A NON-BLANK CHARACTER ENOUNTERED.
+ 
+ 
+
+                                                                Page 6
+ 
+ 
+O$PCHR - OUTPUT A CHARACTER IN A PRINTABLE FORM
+        C CONTAINS CHARACTER TO BE PRINTED
+                CARRIAGE CONTROL PRINTED NORMALLY
+                OTHER CONTROL CHARS PRINTED AS ^X
+                177 AS <DEL>
+                ANYTHING BIGGER AS <CHARACTER=XXX>
+ 
+ 
+O$DEC2 - OUTPUTS THE TWO DIGIT NUMBER IN T1, INCLUDING LEADING 0(S) IF NECESSARY
+ 
+ 
+TMP$WR - WRITE A TMP FILE ON TMPCOR OR DISK
+        T1 CONTAINS SIXBIT FILE NAME IN LEFT HALF (UP TO 3 CHARACTER)
+           RETURNED AS:
+                -1      COULDN'T WRITE THE FILE ANYHOW
+                 0      WROTE IN TMPCOR
+                 1      WROTE ON DSK
+        T2 CONTAINS IOWD POINTING TO BUFFER CONTAINING STUFF TO BE WRITTEN
+ 
+                CHANNEL 0 IS USED FOR DISK OUTPUT
+ 
+ 
+TMP$RD - READ A TMP FILE FROM TMPCOR OR DISK
+        T1 CONTAINS SIXBIT FILE NAME IN LEFT HALF (UP TO 3 CHARACTER)
+           RETURNED WITH:
+           -1   FILE WAS NOT FOUND
+            N   FILE WAS N WORDS LONG
+                IF N IS GREATER THEN BUFFER SIZE, FILE WAS TRUNCATED
+                TO BUFFER SIZE.
+        T2 CONTAINS IOWD POINTING TO BUFFER TO RECEIVE FILE
+ 
+                CHANNEL 0 IS USED FOR DISK INPUT
+ 
+ 
+TMP$NM -- BUILD NAME PREFIXED BY JOB NUMBER
+        T1      XWD     'NAM',0
+                RETURNED WITH jjjNAM
+                        WHERE jjj IS JOB NUMBER WITH LEADING ZEROES
+        T2      RETURNED SIXBIT 'TMP'
+ 
+ 
+INC$NM - INCREMENT SIXBIT NAME
+ 
+        T1      SIXBIT NAME TO BE INCREMENTED
+                INCREMENTED NAME RETURNED IN T1
+        LETTERS ARE INCREMENTED TO LETTERS, DIGITS TO DIGITS.
+        ANYTHING ELSE IS NOT INCREMENTED.
+ 
+ 
+
+                                                                Page 7
+ 
+ 
+F$MASK - MAKE A MASK FOR A FILE NAME
+ 
+                        ACCUMULATOR USAGE:
+        T1      WORD WE GET MASK FOR.
+        T2      MASK RETURNED. "NONE WILD" CHARS ARE 77, WILD CHARS ARE 0.
+        T3      FLAGS:  LH IS -1 IF EITHER WILD CHAR ? OR * OR BOTH
+                        RH IS -1 IF *
+        T4      TEMP USAGE
+        P1      SAVED, COUNT OF SIX CHARACTERS.
+ 
+ 
+S$MASK - MAKE A MASK FOR SWITCH NAME.
+ 
+                        ACCUMULATOR USAGE
+        T1      WORD TO MAKE MASK FROM
+        T2      MASK. 77 IN CHAR POSITION OF EACH NON-NULL CHARACTER
+        T3      USED TO COUNT 6 CHARS
+ 
+ 
+I$XBWD - INPUT ALPHA-NUMERIC WORD TO T1 IN SIXBIT
+        IN LOCATION OKWLD IS A FLAG WHICH IS -1 TO ALLOW ? & *,
+        0 TO NOT ALLOW THEM.
+        ANY CHARACTERS PAST THE SIXTH ARE IGNORED.
+        SPACES AND TABS BEFORE THE WORD ARE SKIPPED
+ 
+                        ACCUMULATOR USAGE
+        T1      SIXBIT WORD RETURNED
+        C       CONTAINS DELIMITER IN SIXBIT
+ 
+ 
+I$PASS - INPUT PASSWORD IN SIXBIT TO T1
+        CHARACTERS PAST SIXTH ARE IGNORED
+        PASSWORD IS TERMINATED BY ANY CONTROL CHARACTER (ASCII VALUE
+        IS RETURNED IN C)
+ 
+                        ACCUMULATOR USAGE
+        T1      SIXBIT PASSWORD RETURNED
+        T2      DESTROYED
+        C       CONTAINS DELIMITER IN SIXBIT
+ 
+ 
+I$OCTW - INPUT OCTAL NUMBER ALLOWING WILD CARDS (* AND ?)
+        SPACES AND TABS BEFORE THE WORD ARE SKIPPED
+        "-" IS NOT ALLOWED
+        *, IF USED, MUST BE ENTIRE NUMBER (I.E., 23* DOESN'T WORK)
+ 
+                        ACCUMULATOR USAGE
+        T1      OCTAL NUMBER RETURNED
+        T2      MASK OF NON-WILD DIGITS RETURNED
+        C       CONTAINS DELIMITER IN SIXBIT
+ 
+ 
+
+                                                                Page 8
+ 
+ 
+I$HEXI - INPUT HEXADECIMAL
+ 
+                        ACCUMULATOR USAGE
+        T1      NUMBER RETURNED
+        T3      RH CONTAINS COUNT OF CHARS IN NUMBER
+                LH IS TEMP FLAG WHEN "-" ENCOUNTERED AT BEGINNING
+        C       CONTAINS SOME DERIVATIVE OF CHARACTER (JUST GARBAGE)
+ 
+ 
+I$RADX - INPUT RADIX  (BINARY THRU DECIMAL)
+ 
+                        ACCUMULATOR USAGE
+        T1      NUMBER RETURNED
+        T2      RADIX
+        T3      RH CONTAINS COUNT OF CHARS IN NUMBER
+                LH IS TEMP FLAG WHEN "-" ENCOUNTERED AT BEGINNING
+        C       CONTAINS DELIMITER IN SIXBIT
+ 
+I$OCTAL         ALTERNATE ENTRY FOR OCTAL INPUT
+I$DECI          ALTERNATE ENTRY FOR DECIMAL INPUT
+ 
+ 
+ST$IBP - INITIALIZE FOR INPUTING FROM CORE
+ST$OBP - INITIALIZE FOR OUTPUTING TO CORE
+        T1 CALLED WITH BYTE POINTER OF TEXT IN CORE. OR ADDRESS OF
+                ASCII TEXT.
+        THE BYTE POINTER IS USED TO DETERMINE IF SIXBIT OR ASCII.
+        IF ASCIZ TEXT IS USED, END OF FILE WILL BE SET WHEN NULL ENCOUNTERED.
+ 
+        T4 RETURNED WITH POINTER TO INPUT/OUTPUT ROUTINE
+ 
+ 
+I$CHN - INPUT A CHARACTER FROM A CHANNEL
+        ON AN END OF FILE, LINEFEED IS RETURNED AND $EOF IS SET TO -1.
+        IF NO CHARS AVAILABLE FROM PTY, NULL IS RETURNED.
+        FLAG LINE SEQUENCE NUMBERS BY SETTING $EQNUM TO 1.
+        THIS MODULE IS LOADED AS OPPOSED TO THE FOLLOWING ONE IF $EQNUM
+        IS REQUESTED.
+ 
+                        ACCUMULATOR USAGE
+                ALL AC'S (EXCEPT C) ARE SAVED.
+        T4      POINTER TO US. (XWD CHN,,I$CHN). NEEDED FOR CHANNEL #
+        C       CHARACTER RETURNED
+ 
+ 
+
+                                                                Page 9
+ 
+ 
+I$CHN - INPUT A CHARACTER FROM A CHANNEL
+        ON AN END OF FILE, LINEFEED IS RETURNED AND $EOF IS SET TO -1.
+        IF NO CHARS AVAILABLE FROM PTY, NULL IS RETURNED.
+ 
+                        ACCUMULATOR USAGE
+                ALL AC'S (EXCEPT C) ARE SAVED.
+        T4      POINTER TO US. (XWD CHN,,I$CHN). NEEDED FOR CHANNEL #
+        C       CHARACTER RETURNED
+ 
+ 
+O$CHN - OUTPUT A CHARACTER ON A CHANNEL
+ 
+                        ACCUMULATOR USAGE:
+        C       CONTAINS CHARACTER TO OUTPUT
+ 
+ 
+CLO$E - CLOSE AND RELEASE CHANNEL
+ 
+        T4 (LH) CHANNEL NUMBER TO CLOSE AND RELEASE
+ 
+                NO ACCUMULATORS CHANGED
+ 
+ 
+O$TRNG - OUTPUT ASCIZ STRING
+ 
+                        ACCUMULATOR USAGE
+        T1      ADDRESS OR BYTE POINTER TO BEGINNING OF STRING
+        T4      POINTER TO OUTPUT ROUTINE (XWD CHN,ROUTINE)
+        C       DESTROYED
+ 
+ 
+O$XBWD - OUTPUT SIXBIT WORD
+ 
+                        ACCUMULATOR USAGE
+        T1      SIXBIT WORD
+        T2      TEMP USAGE. NOT SAVED
+        T4      POINTER TO OUTPUT ROUTINE (XWD CHN,ROUTINE)
+        C       DESTROYED
+ 
+ 
+F$RADX - OUTPUT RADIX  (BINARY THRU HEXADECIMAL AND BEYOND)
+          NUMBER IS OUTPUT WIDTH LEADING BLANKS TO MAKE FIXED WIDTH FIELD
+ 
+                        ACCUMULATOR USAGE
+        T1      NUMBER
+        T2      BITS    CONTENTS
+                18-35   RADIX
+                10-17   FILL CHARACTER
+                 0-9    FIELD WIDTH
+        T3      DESTROYED
+        T4      POINTER TO OUTPUT ROUTINE (XWD CHN,ROUTINE)
+        C       DESTROYED
+ 
+ 
+
+                                                               Page 10
+ 
+ 
+O$RADX - OUTPUT RADIX  (BINARY THRU HEXADECIMAL AND BEYOND)
+ 
+                        ACCUMULATOR USAGE
+        T1      NUMBER
+        T2      RADIX
+        T3      DESTROYED
+        T4      POINTER TO OUTPUT ROUTINE (XWD CHN,ROUTINE)
+        C       DESTROYED
+ 
+O$OCTAL         ALTERNATE ENTRY FOR OCTAL OUTPUT
+O$DECI          ALTERNATE ENTRY FOR DECIMAL OUTPUT
+ 
+ 
+I$XBCH - INPUT SIXBIT CHARACTER
+ 
+                        ACCUMULATOR USAGE
+        T4      CONTAINS POINTER TO INPUT ROUTINE (XWD CHN,ROUTINE)
+        C       CONTAINS SIXBIT CHARACTER RETURNED
+ 
+ 
+LIN$RD - INPUT A LINE
+        A LINE IS READ INTO THE BUFFER SUPPLIED.
+        ANY REMAINING CHARACTERS ARE FILLED WITH BLANKS.
+ 
+        T1      CALLED WITH BYTE POINTER TO BUFFER START OR
+                ADDRESS OF BUFFER START.
+                RETURNED 0 IF LINE READ OKAY.
+                        -1 IF LINE WAS TOO LONG FOR BUFFER.
+                        FOR THIS CASE, THE BUFFER WILL BE FILLED AND THE
+                        REST OF THE LINE WILL NOT BE READ.
+        T2      BUFFER SIZE IN BYTES
+ 
+ 
+GT$CHR - INPUT A CHARACTER
+        SAME AS FOLLOWING EXCEPT EATCHR SUBROUTINE IMPLEMENTED
+        THIS ONE LOADED IF EATCHR CALLED
+ 
+ 
+EATCHR - EAT LAST CHARACTER
+        CAUSES GT$CHR TO REPEAT THE LAST CHARACTER NEXT TIME IT IS CALLED.
+ 
+ 
+GT$CHR - INPUT A CHARACTER
+        END OF LINE (LF,VT,FF,ALT) CONVERTED TO LINE FEED
+        CARRIAGE RETURNS IGNORED
+        TABS CONVERTED TO SPACES
+ 
+                        ACCUMULATOR USAGE
+        T4      CONTAINS POINTER TO INPUT ROUTINE (XWD CHN,ROUTINE)
+                ROUTINE MAY BE I$TTY(NO CHANNEL REQUIRED) OR I$CHN.
+        C       CONTAINS CHARACTER RETURNED
+ 
+ 
+
+                                                               Page 11
+ 
+ 
+LIN$WT - OUTPUT A LINE
+        A LINE IS WRITTEN FROM THE BUFFER SUPPLIED.
+        TRAILING BLANKS ARE SUPPRESSED.
+ 
+        T1      CALLED WITH BYTE POINTER TO BUFFER START OR
+                ADDRESS OF BUFFER START.
+        T2      BUFFER SIZE IN BYTES
+ 
+ 
+FLD$WT - OUTPUT A LINE IN A FIXED # SPACES
+        A LINE IS WRITTEN FROM THE BUFFER SUPPLIED.
+        TRAILING BLANKS ARE NOT SUPPRESSED (DIFERS IN THAT WAY FROM LIN$WT).
+ 
+        T1      CALLED WITH BYTE POINTER TO BUFFER START OR
+                ADDRESS OF BUFFER START.
+        T2      BUFFER SIZE IN BYTES
+ 
+ 
+O$XBCH - OUTPUT A SIXBIT CHARACTER.
+ 
+                        ACCUMULATOR USAGE
+        T4      CONTAINS POINTER TO OUTPUT ROUTINE (XWD CHN,ROUTINE)
+        C       CONTAINS SIXBIT CHARACTER TO BE OUTPUT
+ 
+ 
+PT$CHR - OUTPUT A CHARACTER.
+ 
+                        ACCUMULATOR USAGE
+        T4      CONTAINS POINTER TO OUTPUT ROUTINE (XWD CHN,ROUTINE)
+                ROUTINE MAY BE O$TTY(NO CHANNEL REQUIRED) OR O$CHN.
+        C       ASCII CHARACTER TO BE OUTPUT
+ 
+ 
+I$TTY - INPUT A CHARACTER FROM TTY
+ 
+                        ACCUMULATOR USAGE
+        C       CHARACTER RETURNED
+ 
+ 
+O$TTY - OUTPUT A CHARACTER TO TTY
+ 
+                        ACCUMULATOR USAGE
+        C       CHARACTER TO BE OUTPUT
+ 
+ 
+I$CTY - NON-MONITOR INPUT OF A CHARACTER FROM CTY
+ 
+                        ACCUMULATOR USAGE
+        C       CHARACTER RETURNED
+ 
+ 
+
+                                                               Page 12
+ 
+ 
+O$CTY - NON-MONITOR OUTPUT OF A CHARACTER TO CTY
+ 
+                        ACCUMULATOR USAGE
+        C       CHARACTER TO BE OUTPUT
+ 
+ 
+        CPOPJ   DOES A POPJ P,
+        CPOPJ1  DOES A SKIP RETURN
+ 
+ 
+        SUBROUTINES TO SAVE P $ T ACCUMULATORS.
+        SETS UP RETURN TO RESTORE ACCUMULATORS.
+        CALL IS:
+                PUSHJ   P,.SAV??
+ 
+ 
+.SAVE1 - SAVE P1
+ 
+ 
+.SAVE2 - SAVE P1 & P2
+ 
+ 
+.SAVE4 - SAVE P1 & P2 & P3 & P4
+ 
+ 
+.SAVT1 - SAVE T1
+ 
+ 
+.SAVT2 - SAVE T1 & T2
+ 
+ 
+.SAVT4 - SAVE T1 & T2 & T3 & T4
+ 
+ 
+
+                                                               Page 13
+ 
+ 
+$ENRER . . . . . . . . . . . . . .  5
+$etttr . . . . . . . . . . . . . .  1
+$ettty . . . . . . . . . . . . . .  1
+$LUPER . . . . . . . . . . . . . .  5
+ 
+..CNVDT  . . . . . . . . . . . . .  2
+.CNTDT . . . . . . . . . . . . . .  2
+.GTNOW . . . . . . . . . . . . . .  2
+.SAVE1 . . . . . . . . . . . . . .  12
+.SAVE2 . . . . . . . . . . . . . .  12
+.SAVE4 . . . . . . . . . . . . . .  12
+.SAVT1 . . . . . . . . . . . . . .  12
+.SAVT2 . . . . . . . . . . . . . .  12
+.SAVT4 . . . . . . . . . . . . . .  12
+ 
+CLO$E  . . . . . . . . . . . . . .  9
+CPOPJ  . . . . . . . . . . . . . .  12
+CPOPJ1 . . . . . . . . . . . . . .  12
+ 
+EATCHR . . . . . . . . . . . . . .  10
+ERRPR$ . . . . . . . . . . . . . .  5
+ 
+F$MASK . . . . . . . . . . . . . .  7
+F$RADX . . . . . . . . . . . . . .  9
+FLD$WT . . . . . . . . . . . . . .  11
+ 
+GT$CHR . . . . . . . . . . . . . .  10
+ 
+I$CHN  . . . . . . . . . . . . . .  8-9
+I$CTY  . . . . . . . . . . . . . .  11
+I$DATE . . . . . . . . . . . . . .  2
+I$DECI . . . . . . . . . . . . . .  8
+I$EOL  . . . . . . . . . . . . . .  5
+I$HEXI . . . . . . . . . . . . . .  8
+I$NBL  . . . . . . . . . . . . . .  5
+I$OCTAL  . . . . . . . . . . . . .  8
+I$OCTW . . . . . . . . . . . . . .  7
+I$PASS . . . . . . . . . . . . . .  7
+I$PEC  . . . . . . . . . . . . . .  4
+I$RADX . . . . . . . . . . . . . .  8
+I$REAL . . . . . . . . . . . . . .  2
+I$TIME . . . . . . . . . . . . . .  2
+I$TTY  . . . . . . . . . . . . . .  11
+I$TTYN . . . . . . . . . . . . . .  1
+I$XBCH . . . . . . . . . . . . . .  10
+I$XBWD . . . . . . . . . . . . . .  7
+INC$NM . . . . . . . . . . . . . .  6
+ 
+LIN$RD . . . . . . . . . . . . . .  10
+LIN$WT . . . . . . . . . . . . . .  11
+ 
+NEXT$  . . . . . . . . . . . . . .  5
+ 
+O$CHN  . . . . . . . . . . . . . .  9
+O$CTY  . . . . . . . . . . . . . .  12
+
+                                                               Page 14
+ 
+ 
+O$DATE . . . . . . . . . . . . . .  2
+O$DEC2 . . . . . . . . . . . . . .  6
+O$DECI . . . . . . . . . . . . . .  10
+O$EOL  . . . . . . . . . . . . . .  5
+O$OCTAL  . . . . . . . . . . . . .  10
+O$PCHR . . . . . . . . . . . . . .  6
+O$PEC  . . . . . . . . . . . . . .  4
+O$PPN  . . . . . . . . . . . . . .  4
+O$RADX . . . . . . . . . . . . . .  10
+O$REAL . . . . . . . . . . . . . .  3
+O$SPC  . . . . . . . . . . . . . .  5
+O$TIME . . . . . . . . . . . . . .  2
+O$TRNG . . . . . . . . . . . . . .  9
+O$TTY  . . . . . . . . . . . . . .  11
+O$TTYN . . . . . . . . . . . . . .  1
+O$XBCH . . . . . . . . . . . . . .  11
+O$XBWD . . . . . . . . . . . . . .  9
+ 
+PT$CHR . . . . . . . . . . . . . .  11
+ 
+S$MASK . . . . . . . . . . . . . .  7
+ST$IBP . . . . . . . . . . . . . .  8
+ST$OBP . . . . . . . . . . . . . .  8
+SV$PTH . . . . . . . . . . . . . .  3
+ 
+TB$FND . . . . . . . . . . . . . .  5
+TMP$NM . . . . . . . . . . . . . .  6
+TMP$RD . . . . . . . . . . . . . .  6
+TMP$WR . . . . . . . . . . . . . .  6
